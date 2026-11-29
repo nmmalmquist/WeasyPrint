@@ -328,7 +328,7 @@ def split_first_line(text, style, context, max_width, justification_spacing,
         # The line can't be split earlier, try to hyphenate the first word.
         first_line_text = ''
         second_line_text = text
-    if first_line_text == short_text:
+    if first_line_text == short_text or resume_index is None:
         # There’s no second line, don’t try to find a next word.
         break_point = None
     else:
