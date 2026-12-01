@@ -835,7 +835,8 @@ def split_inline_box(context, box, position_x, max_x, bottom_space, skip_stack,
             new_position_x = new_child.position_x + new_child.margin_width()
             if new_position_x > max_x:
                 # Only calculate trailing space size if needed.
-                trailing_space = trailing_whitespace_size(context, new_child)
+                trailing_space = trailing_whitespace_size(
+                    context, new_child, hanging=True)
                 if new_position_x - trailing_space > max_x:
                     # Text overflows, find previous break point.
                     previous_resume_at = _break_waiting_children(

@@ -19,6 +19,11 @@ from ..formatting_structure import boxes
 from ..text.line_break import can_break_text, split_first_line
 from .replaced import default_image_sizing
 
+# Unicode space separators (category Zs), that hang when they end a line.
+SPACE_SEPARATORS = (
+    ' \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008'
+    '\u2009\u200a\u202f\u205f\u3000')
+
 
 def shrink_to_fit(context, box, available_content_width):
     """Return the shrink-to-fit width of ``box``.
@@ -816,9 +821,18 @@ def flex_max_content_width(context, box, outer=True):
         return adjust(box, outer, max(max_contents))
 
 
-def trailing_whitespace_size(context, box):
-    """Return the size of the trailing whitespace of ``box``."""
+def trailing_whitespace_size(context, box, hanging=False):
+    """Return the size of the trailing whitespace of ``box``.
+
+    With ``hanging``, also include preserved spaces and other space separators, that
+    don’t collapse but hang when they end a line.
+
+    """
     from .inline import split_first_line, split_text_box
+
+    spaces = SPACE_SEPARATORS if hanging else ' '
+    collapsing_white_space = ('normal', 'nowrap', 'pre-line')
+    hanging_white_space = (*collapsing_white_space, 'pre-wrap')
 
     # Find last box child, keep last parent to remove nested trailing spaces.
     last_parent = None
@@ -831,18 +845,19 @@ def trailing_whitespace_size(context, box):
     if not isinstance(box, boxes.TextBox) or not box.text:
         # There’s no text in last child.
         return 0
-    elif box.style['white_space'] not in ('normal', 'nowrap', 'pre-line'):
-        # Spaces don’t collapse.
+    elif box.style['white_space'] not in (
+            hanging_white_space if hanging else collapsing_white_space):
+        # Spaces don’t collapse or hang.
         return 0
     elif box.style['font_size'] == 0:
         # Trailing spaces take no space.
         return 0
-    elif not box.text.endswith(' '):
+    elif not box.text.endswith(tuple(spaces)):
         # No trailing space.
         return 0
 
     # Strip text.
-    if stripped_text := box.text.rstrip(' '):
+    if stripped_text := box.text.rstrip(spaces):
         # Stripped text is not empty, calculate width difference.
         resume = 0
         while resume is not None:
@@ -865,5 +880,6 @@ def trailing_whitespace_size(context, box):
             box.text, box.style, context, None, box.justification_spacing)
         # Remove possible trailing spaces from previous child.
         if last_parent and len(last_parent.children) >= 2:
-            width += trailing_whitespace_size(context, last_parent.children[-2])
+            width += trailing_whitespace_size(
+                context, last_parent.children[-2], hanging)
         return width
